@@ -110,6 +110,19 @@ The container comes with these extensions preinstalled: Python, Pylance, Jupyter
 
 The project root is mounted at `/workspace` in the Jupyter container. `data/` and `jobs/` are also mounted on both workers at the same paths, so local file paths work across the cluster.
 
+## Learning Notebooks
+
+A four-part PySpark course in `notebooks/`. Run them in order; each one is self-contained, runs end to end on the local cluster, and ends with a cleanup cell that removes everything it created.
+
+| Notebook | Covers | Runtime |
+|---|---|---|
+| `00_pyspark_concepts.ipynb` | Architecture, lazy evaluation, jobs/stages/tasks, shuffles, partitions, Catalyst, AQE, memory model, join strategies, file and table formats, lakehouse, data modelling, streaming concepts, production, tuning, Spark 4, ecosystem, glossary, interview checklist | ~30 s |
+| `01_pyspark_basics.ipynb` | Creating and inspecting DataFrames, schemas, columns, filtering, casting, string/number/date functions, nulls, aggregations, joins, unions, CSV/JSON/Parquet, Spark SQL, lazy evaluation, pandas interop | ~1 min |
+| `02_pyspark_intermediate.ipynb` | Execution plans, partitioning, AQE, small files, caching, checkpointing, window functions, deduplication, structs/arrays/maps/JSON, pivot and rollup, join strategies, UDFs, corrupt records, metastore tables, parallel JDBC, advanced SQL, RDDs | ~2 min |
+| `03_pyspark_advanced.ipynb` | Delta Lake (DML, MERGE, time travel, schema evolution, change data feed, OPTIMIZE, VACUUM), SCD Type 2, Structured Streaming, skew and salting, bucketing and CBO, pandas function APIs, VARIANT, pipe SQL, Python data sources and UDTFs, data quality, testing, an incremental medallion pipeline | ~5 min |
+
+Stop a notebook's session (its last cell, or restart the kernel) before running the next one: an open session holds all of the cluster's cores.
+
 ## Usage
 
 ### Spark session
@@ -226,6 +239,8 @@ docker compose up -d --wait
 | Port already in use | Change the matching `*_PORT` variable in `.env` |
 | Executors stay in `WAITING` | Another session is holding all cores. Stop it with `spark.stop()` or restart the kernel |
 | `Database ... already exists` stack trace in logs | Harmless Hive metastore message for `CREATE DATABASE IF NOT EXISTS` |
+| `CAST_INVALID_INPUT`, `INVALID_ARRAY_INDEX`, `DIVIDE_BY_ZERO` | Spark 4 runs in ANSI mode: use `try_cast`, `try_to_timestamp`, `try_divide` and `F.get(array, i)` where bad input is expected |
+| `UNBOUND_SQL_PARAMETER` with `spark.sql(..., args=...)` | The `:name` / `?` parameter markers fail while the Delta extension is loaded (Spark 4.3 + Delta 4.5). Use `spark.sql("... {value}", value=x)` placeholders instead |
 | `FutureWarning` about pandas | Pandas is pinned below 3.0 for PySpark compatibility; rebuild the image if it appears |
 | Shell scripts fail with `\r` errors | Line endings are enforced by `.gitattributes`. Re-clone or run `git add --renormalize .` |
 | Out-of-memory errors | Increase Docker memory, or lower `SPARK_WORKER_MEMORY` and executor memory |

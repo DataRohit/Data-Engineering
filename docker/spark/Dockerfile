@@ -31,6 +31,9 @@ RUN apt-get update \
         curl \
         ca-certificates \
         git \
+        zsh \
+        zsh-autosuggestions \
+        zsh-syntax-highlighting \
     && rm -rf /var/lib/apt/lists/* \
     && ln -s "$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")" "${JAVA_HOME}"
 
@@ -58,13 +61,14 @@ RUN set -eux; \
     rm -rf /tmp/ivy /tmp/noop.py
 
 RUN groupadd --gid "${SPARK_GID}" spark \
-    && useradd --uid "${SPARK_UID}" --gid spark --create-home --shell /bin/bash spark \
+    && useradd --uid "${SPARK_UID}" --gid spark --create-home --shell /bin/zsh spark \
     && mkdir -p /opt/spark-events /opt/spark-work /workspace /home/spark/.vscode-server \
     && chown -R spark:spark /opt/spark-events /opt/spark-work /workspace /home/spark/.vscode-server
 
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY conf/ ${SPARK_CONF_DIR}/
-RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh ${SPARK_CONF_DIR}/*
+COPY --chown=spark:spark zshrc /home/spark/.zshrc
+RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh ${SPARK_CONF_DIR}/* /home/spark/.zshrc
 
 USER spark
 WORKDIR /workspace

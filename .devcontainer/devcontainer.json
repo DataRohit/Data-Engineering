@@ -11,29 +11,35 @@
       "extensions": [
         "ms-python.python",
         "ms-python.vscode-pylance",
-        "ms-toolsai.jupyter",
+        "ms-python.debugpy",
+        "kevinrose.vsc-python-indent",
         "charliermarsh.ruff",
         "astral-sh.ty",
+        "ms-toolsai.jupyter",
+        "ms-toolsai.jupyter-renderers",
+        "ms-toolsai.vscode-jupyter-cell-tags",
+        "docker.docker",
+        "redhat.vscode-yaml",
         "tamasfe.even-better-toml",
-        "redhat.vscode-yaml"
+        "esbenp.prettier-vscode",
+        "editorconfig.editorconfig",
+        "davidanson.vscode-markdownlint",
+        "eamodio.gitlens",
+        "donjayamanne.githistory",
+        "oderwat.indent-rainbow",
+        "evondev.indent-rainbow-palettes",
+        "bracketpaircolordlw.bracket-pair-color-dlw",
+        "cweijan.vscode-database-client2"
       ],
       "settings": {
         "python.defaultInterpreterPath": "/usr/local/bin/python",
         "python.terminal.activateEnvironment": false,
-        "python.analysis.typeCheckingMode": "off",
         "python.testing.pytestEnabled": true,
         "python.testing.pytestArgs": ["tests"],
         "ruff.nativeServer": "on",
-        "ty.disableLanguageServices": true,
         "jupyter.notebookFileRoot": "${workspaceFolder}",
-        "[python]": {
-          "editor.defaultFormatter": "charliermarsh.ruff",
-          "editor.formatOnSave": true,
-          "editor.codeActionsOnSave": {
-            "source.organizeImports": "explicit",
-            "source.fixAll": "explicit"
-          }
-        }
+        "notebook.lineNumbers": "on",
+        "terminal.integrated.defaultProfile.linux": "zsh"
       }
     }
   }
