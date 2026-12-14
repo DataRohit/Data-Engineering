@@ -1,0 +1,215 @@
+name: data-engineering
+
+x-spark-build: &spark-build
+  image: data-engineering/spark:${PYSPARK_VERSION}
+  build:
+    context: ./docker/spark
+    args:
+      PYTHON_VERSION: ${PYTHON_VERSION}
+      PYSPARK_VERSION: ${PYSPARK_VERSION}
+      DELTA_VERSION: ${DELTA_VERSION}
+      POSTGRES_JDBC_VERSION: ${POSTGRES_JDBC_VERSION}
+
+x-spark-env: &spark-env
+  SPARK_MASTER_URL: spark://spark-master:7077
+  AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+  AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+  AWS_REGION: ${S3_REGION}
+  POSTGRES_USER: ${POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  POSTGRES_DB: ${POSTGRES_DB}
+  METASTORE_DB: ${METASTORE_DB}
+
+x-spark-worker: &spark-worker
+  <<: *spark-build
+  command: ["worker"]
+  restart: unless-stopped
+  depends_on:
+    spark-master:
+      condition: service_healthy
+  volumes:
+    - spark-events:/opt/spark-events
+    - ./data:/workspace/data
+    - ./jobs:/workspace/jobs
+  networks:
+    - data-platform
+
+services:
+  spark-master:
+    <<: *spark-build
+    container_name: spark-master
+    hostname: spark-master
+    command: ["master"]
+    restart: unless-stopped
+    environment:
+      <<: *spark-env
+      SPARK_LOCAL_HOSTNAME: spark-master
+      SPARK_MASTER_HOST: spark-master
+    ports:
+      - "${SPARK_MASTER_UI_PORT}:8080"
+      - "${SPARK_MASTER_PORT}:7077"
+    volumes:
+      - spark-events:/opt/spark-events
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    networks:
+      - data-platform
+
+  spark-worker-1:
+    <<: *spark-worker
+    container_name: spark-worker-1
+    hostname: spark-worker-1
+    environment:
+      <<: *spark-env
+      SPARK_LOCAL_HOSTNAME: spark-worker-1
+      SPARK_WORKER_CORES: ${SPARK_WORKER_CORES}
+      SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY}
+      SPARK_WORKER_WEBUI_PORT: 8081
+    ports:
+      - "${SPARK_WORKER_1_UI_PORT}:8081"
+
+  spark-worker-2:
+    <<: *spark-worker
+    container_name: spark-worker-2
+    hostname: spark-worker-2
+    environment:
+      <<: *spark-env
+      SPARK_LOCAL_HOSTNAME: spark-worker-2
+      SPARK_WORKER_CORES: ${SPARK_WORKER_CORES}
+      SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY}
+      SPARK_WORKER_WEBUI_PORT: 8081
+    ports:
+      - "${SPARK_WORKER_2_UI_PORT}:8081"
+
+  spark-history:
+    <<: *spark-build
+    container_name: spark-history
+    hostname: spark-history
+    command: ["history"]
+    restart: unless-stopped
+    environment:
+      <<: *spark-env
+      SPARK_LOCAL_HOSTNAME: spark-history
+    ports:
+      - "${SPARK_HISTORY_UI_PORT}:18080"
+    volumes:
+      - spark-events:/opt/spark-events
+    networks:
+      - data-platform
+
+  jupyter:
+    <<: *spark-build
+    container_name: jupyter
+    hostname: jupyter
+    command: ["jupyter"]
+    restart: unless-stopped
+    depends_on:
+      spark-master:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      object-store-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *spark-env
+      SPARK_LOCAL_HOSTNAME: jupyter
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN}
+      S3_ENDPOINT: http://object-store:9000
+      PYTHONPATH: /workspace
+    ports:
+      - "${JUPYTER_PORT}:8888"
+      - "${SPARK_DRIVER_UI_PORT_RANGE}:4040-4044"
+    volumes:
+      - .:/workspace
+      - spark-events:/opt/spark-events
+      - vscode-server:/home/spark/.vscode-server
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8888/api"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - data-platform
+
+  postgres:
+    image: postgres:${POSTGRES_VERSION}
+    container_name: postgres
+    hostname: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      METASTORE_DB: ${METASTORE_DB}
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+      - ./docker/postgres/metastore:/opt/metastore:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - data-platform
+
+  object-store:
+    image: rustfs/rustfs:${RUSTFS_VERSION}
+    container_name: object-store
+    hostname: object-store
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
+      RUSTFS_REGION: ${S3_REGION}
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    ports:
+      - "${S3_API_PORT}:9000"
+      - "${S3_CONSOLE_PORT}:9001"
+    volumes:
+      - object-store-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - data-platform
+
+  object-store-init:
+    <<: *spark-build
+    container_name: object-store-init
+    command: ["python", "/opt/init/create_buckets.py"]
+    restart: "no"
+    depends_on:
+      object-store:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_REGION: ${S3_REGION}
+      S3_ENDPOINT: http://object-store:9000
+      S3_BUCKETS: ${S3_BUCKETS}
+    volumes:
+      - ./docker/object-store:/opt/init:ro
+    networks:
+      - data-platform
+
+volumes:
+  spark-events:
+  postgres-data:
+  object-store-data:
+  vscode-server:
+
+networks:
+  data-platform:
+    name: data-platform

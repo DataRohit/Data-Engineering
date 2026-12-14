@@ -1,0 +1,15 @@
+jupyterlab==4.*
+ipykernel
+ipywidgets
+pandas<3
+pyarrow
+numpy
+boto3
+psycopg[binary]
+sqlalchemy
+faker
+python-dotenv
+pytest
+chispa
+ruff
+ty
