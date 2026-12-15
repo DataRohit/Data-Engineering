@@ -44,8 +44,8 @@ flowchart LR
 ## Quick Start
 
 ```bash
-git clone https://github.com/DataRohit/data-engineering.git
-cd data-engineering
+git clone https://github.com/DataRohit/Data-Engineering.git
+cd Data-Engineering
 cp .env.example .env
 docker compose up -d --wait
 ```
