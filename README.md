@@ -1,6 +1,8 @@
-# Data Engineering Lab
+# Data Engineering: PySpark
 
-A fully containerized PySpark development environment with a Spark standalone cluster, Delta Lake, S3-compatible object storage, a persistent Hive metastore, and Postgres. Everything runs in Docker: no local Python, Java, or virtual environment required.
+This is the **PySpark** part of my data engineering learning. Databricks and other data engineering topics are not covered yet.
+
+It is a fully containerized PySpark development environment with a Spark standalone cluster, Delta Lake, S3-compatible object storage, a persistent Hive metastore, and Postgres. Everything runs in Docker: no local Python, Java, or virtual environment required.
 
 ## Stack
 
