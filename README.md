@@ -244,3 +244,7 @@ docker compose up -d --wait
 | `FutureWarning` about pandas | Pandas is pinned below 3.0 for PySpark compatibility; rebuild the image if it appears |
 | Shell scripts fail with `\r` errors | Line endings are enforced by `.gitattributes`. Re-clone or run `git add --renormalize .` |
 | Out-of-memory errors | Increase Docker memory, or lower `SPARK_WORKER_MEMORY` and executor memory |
+
+## License
+
+The code in this repository is released under the [MIT License](LICENSE). The Hive metastore schema in [docker/postgres/metastore](docker/postgres/metastore) comes from Apache Hive and stays under the Apache License 2.0; see its [NOTICE](docker/postgres/metastore/NOTICE).

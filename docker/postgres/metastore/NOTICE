@@ -1,0 +1,16 @@
+Apache Hive
+Copyright 2008-2018 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
+
+The file hive-schema-2.3.0.postgres.sql in this directory is derived from the
+metastore schema scripts of Apache Hive 2.3.10 and is licensed under the
+Apache License, Version 2.0. A copy of the license is in the LICENSE file in
+this directory.
+
+Changes from the original: the Hive schema and transaction schema scripts were
+combined into one file and all comment lines, including the license headers,
+were removed.
+
+The MIT License at the root of this repository does not apply to that file.
