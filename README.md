@@ -1,8 +1,8 @@
-# Data Engineering: PySpark
+# Data Engineering: PySpark and SQL
 
-This is the **PySpark** part of my data engineering learning. Databricks and other data engineering topics are not covered yet.
+This is the **PySpark** and **SQL** part of my data engineering learning. Databricks and other data engineering topics are not covered yet.
 
-It is a fully containerized PySpark development environment with a Spark standalone cluster, Delta Lake, S3-compatible object storage, a persistent Hive metastore, and Postgres. Everything runs in Docker: no local Python, Java, or virtual environment required.
+It is a fully containerized development environment with a Spark standalone cluster, Delta Lake, S3-compatible object storage, a persistent Hive metastore, and Postgres. Everything runs in Docker: no local Python, Java, or virtual environment required.
 
 ## Stack
 
@@ -14,7 +14,7 @@ It is a fully containerized PySpark development environment with a Spark standal
 | Java | OpenJDK 21 | Spark runtime |
 | JupyterLab | 4.x | Notebooks and Spark driver |
 | Hive Metastore | 2.3 (embedded) | Persistent table catalog backed by Postgres |
-| PostgreSQL | 17 | Metastore database and JDBC practice database |
+| PostgreSQL | 17 | Metastore database, JDBC practice database and SQL course database |
 | RustFS | 1.0.7 | S3-compatible object storage (MinIO alternative) |
 
 ## Architecture
@@ -103,7 +103,10 @@ The container comes with these extensions preinstalled: Python, Pylance, Jupyter
 │       ├── entrypoint.sh     Role switch: master | worker | history | jupyter
 │       └── requirements.txt  Python dependencies
 ├── jobs/                     PySpark jobs for spark-submit
-├── notebooks/                Jupyter notebooks
+├── notebooks/
+│   ├── pyspark/              PySpark course
+│   └── sql/                  SQL course
+├── sqlkit/                   %%sql cells and the sample shop database
 ├── tests/                    pytest suite
 ├── docker-compose.yml
 ├── pyproject.toml            Ruff and pytest configuration
@@ -114,7 +117,11 @@ The project root is mounted at `/workspace` in the Jupyter container. `data/` an
 
 ## Learning Notebooks
 
-A four-part PySpark course in `notebooks/`. Run them in order; each one is self-contained, runs end to end on the local cluster, and ends with a cleanup cell that removes everything it created.
+Two four-part courses with the same structure: concepts, basics, intermediate and advanced. Both are written in plain language, with technical terms explained as they come up.
+
+### PySpark
+
+The PySpark course is in `notebooks/pyspark/`. Run them in order; each one is self-contained, runs end to end on the local cluster, and ends with a cleanup cell that removes everything it created.
 
 | Notebook | Covers | Runtime |
 |---|---|---|
@@ -124,6 +131,21 @@ A four-part PySpark course in `notebooks/`. Run them in order; each one is self-
 | `03_pyspark_advanced.ipynb` | Delta Lake (DML, MERGE, time travel, schema evolution, change data feed, OPTIMIZE, VACUUM), SCD Type 2, Structured Streaming, skew and salting, bucketing and CBO, pandas function APIs, VARIANT, pipe SQL, Python data sources and UDTFs, data quality, testing, an incremental medallion pipeline | ~5 min |
 
 Stop a notebook's session (its last cell, or restart the kernel) before running the next one: an open session holds all of the cluster's cores.
+
+### SQL
+
+The SQL course is in `notebooks/sql/` and runs on the PostgreSQL container. It needs no Spark session. Each notebook loads its own sample data (a small online shop) and removes it at the end.
+
+| Notebook | Covers |
+|---|---|
+| `00_sql_concepts.ipynb` | Tables and keys, the order SQL runs in, NULL, data types, constraints, normalization, OLTP and OLAP, star schema, query plans, indexes, transactions, isolation, dialects, glossary, interview checklist |
+| `01_sql_basics.ipynb` | SELECT, WHERE, LIKE, NULL, sorting, CASE, text/number/date functions, GROUP BY, HAVING, all joins, UNION, creating tables, INSERT/UPDATE/DELETE |
+| `02_sql_intermediate.ipynb` | Subqueries, CTEs, window functions, deduplication, pivots, ROLLUP/CUBE, filling date gaps, join fan-out, arrays, JSON, regex, ALTER, ON CONFLICT, MERGE, savepoints, views, COPY |
+| `03_sql_advanced.ipynb` | Recursive CTEs, LATERAL, gaps and islands, sessions, funnels, cohorts, percentiles, EXPLAIN ANALYZE, indexes, partitioning, locks and isolation with two connections, functions, triggers, permissions, SCD Type 2, data checks, a bronze/silver/gold pipeline |
+
+Each one runs in under 15 seconds. The last three end with practice exercises and hidden answers.
+
+Run one SQL notebook at a time, because they all use the same `shop` schema. Running a setup or cleanup cell deletes and recreates everything in that schema, so don't keep your own tables there.
 
 ## Usage
 
@@ -170,6 +192,41 @@ df.write.jdbc(url, "public.orders", mode="overwrite", properties=props)
 spark.read.jdbc(url, "public.orders", properties=props).show()
 ```
 
+### SQL in a notebook
+
+```python
+from sqlkit import start
+
+start()
+```
+
+After that, any cell that starts with `%%sql` runs on PostgreSQL:
+
+```sql
+%%sql
+SELECT name, price FROM products ORDER BY price DESC LIMIT 3;
+```
+
+| Option | What it does |
+|---|---|
+| `%%sql --time` | Shows how long the query took |
+| `%%sql --error` | For a cell that should fail: shows the error and carries on |
+| `%%sql bob` | Uses a second connection named `bob`, to practise locks and isolation |
+
+### SQL in a terminal
+
+Load the sample shop database:
+
+```bash
+docker compose exec jupyter python -m sqlkit
+```
+
+Open `psql`, then run `SET search_path = shop;`:
+
+```bash
+docker compose exec postgres sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB'
+```
+
 ### Submitting jobs
 
 ```bash
@@ -189,7 +246,7 @@ docker compose exec jupyter pyspark
 docker compose exec jupyter pytest
 docker compose exec jupyter ruff check .
 docker compose exec jupyter ruff format .
-docker compose exec jupyter ty check jobs tests
+docker compose exec jupyter ty check jobs sqlkit tests
 ```
 
 ## Configuration
@@ -243,6 +300,8 @@ docker compose up -d --wait
 | `Database ... already exists` stack trace in logs | Harmless Hive metastore message for `CREATE DATABASE IF NOT EXISTS` |
 | `CAST_INVALID_INPUT`, `INVALID_ARRAY_INDEX`, `DIVIDE_BY_ZERO` | Spark 4 runs in ANSI mode: use `try_cast`, `try_to_timestamp`, `try_divide` and `F.get(array, i)` where bad input is expected |
 | `UNBOUND_SQL_PARAMETER` with `spark.sql(..., args=...)` | The `:name` / `?` parameter markers fail while the Delta extension is loaded (Spark 4.3 + Delta 4.5). Use `spark.sql("... {value}", value=x)` placeholders instead |
+| ``Cell magic `%%sql` not found`` | Run the notebook's setup cell first (`from sqlkit import finish, start`, then `start()`) |
+| `The shop tables are in use` | Another SQL notebook is open with an unfinished transaction. Restart its kernel |
 | `FutureWarning` about pandas | Pandas is pinned below 3.0 for PySpark compatibility; rebuild the image if it appears |
 | Shell scripts fail with `\r` errors | Line endings are enforced by `.gitattributes`. Re-clone or run `git add --renormalize .` |
 | Out-of-memory errors | Increase Docker memory, or lower `SPARK_WORKER_MEMORY` and executor memory |
